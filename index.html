@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>לוח בקרה | אייל</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="לוח בקרה">
+<meta name="theme-color" content="#0a0f1e">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f1e;--surface:#111827;--surface2:#1f2937;--surface3:#374151;
+  --accent:#3b82f6;--accent2:#60a5fa;--accent-glow:rgba(59,130,246,0.2);
+  --green:#22c55e;--yellow:#f59e0b;--red:#ef4444;--purple:#a855f7;
+  --text:#f9fafb;--text2:#9ca3af;--text3:#6b7280;
+  --border:#1f2937;--nav:68px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI',sans-serif;overflow:hidden}
+#app{height:100dvh;display:flex;flex-direction:column}
+.pages{flex:1;overflow:hidden;position:relative}
+.page{position:absolute;inset:0;overflow-y:auto;padding:16px 16px calc(var(--nav) + 24px);display:none;-webkit-overflow-scrolling:touch}
+.page.active{display:block}
+
+/* NAV */
+nav{height:var(--nav);background:var(--surface);border-top:1px solid var(--border);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;color:var(--text3);font-size:10px;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .15s;padding:8px 0}
+.nb.active{color:var(--accent2)}
+.nb svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none}
+.nb.active svg{stroke:var(--accent2)}
+
+/* BADGE */
+.badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px}
+.badge-blue{background:rgba(59,130,246,0.2);color:var(--accent2)}
+.badge-green{background:rgba(34,197,94,0.2);color:var(--green)}
+.badge-yellow{background:rgba(245,158,11,0.2);color:var(--yellow)}
+.badge-red{background:rgba(239,68,68,0.2);color:var(--red)}
+.badge-purple{background:rgba(168,85,247,0.2);color:var(--purple)}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:12px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-size:14px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+
+/* PAGE HEADER */
+.ph{padding-top:12px;margin-bottom:20px}
+.ph h1{font-size:24px;font-weight:700}
+.ph p{font-size:13px;color:var(--text2);margin-top:3px}
+
+/* TIMELINE */
+.tl-item{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
+.tl-item:last-child{border:none;padding-bottom:0}
+.tl-dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.tl-time{font-size:11px;color:var(--text2);min-width:44px;direction:ltr;text-align:left;padding-top:1px}
+.tl-body{flex:1}
+.tl-title{font-size:14px;font-weight:500;line-height:1.3}
+.tl-sub{font-size:11px;color:var(--text3);margin-top:3px}
+.tl-lohamah{color:var(--red);font-weight:600}
+
+/* ALERT */
+.alert{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;margin-bottom:10px;font-size:13px}
+.alert-red{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25)}
+.alert-yellow{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25)}
+
+/* TASK ITEM */
+.task{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--border)}
+.task:last-child{border:none}
+.task-cb{width:22px;height:22px;border-radius:50%;border:2px solid var(--surface3);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-top:1px;background:none}
+.task-cb.done{background:var(--green);border-color:var(--green)}
+.task-cb.done::after{content:'✓';color:#fff;font-size:12px;font-weight:700}
+.task-body{flex:1;min-width:0}
+.task-title{font-size:14px;font-weight:500}
+.task-title.done{text-decoration:line-through;color:var(--text3)}
+.task-meta{font-size:11px;color:var(--text3);margin-top:4px}
+.task-due{color:var(--yellow)}
+.task-due.late{color:var(--red)}
+.task-del{background:none;border:none;color:var(--text3);cursor:pointer;font-size:15px;padding:4px;flex-shrink:0}
+
+/* CLAUDE TASK */
+.ctask{margin-bottom:10px}
+.ctask-bar{height:3px;background:var(--surface3);border-radius:2px;margin:8px 0 6px;overflow:hidden}
+.ctask-fill{height:100%;border-radius:2px;transition:width .5s ease}
+.ctask-notes{font-size:11px;color:var(--text2);background:var(--surface2);border-radius:8px;padding:8px 10px;margin-top:6px;line-height:1.5;white-space:pre-wrap}
+.status-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:5px;vertical-align:middle}
+
+/* PROGRESS RING */
+.ring-wrap{display:flex;align-items:center;gap:10px;margin:8px 0}
+.ring{width:36px;height:36px;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--surface3);stroke-width:3}
+.ring-fg{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .5s ease}
+
+/* TABS */
+.tabs{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:14px}
+.tab{flex:1;padding:8px;border:none;background:none;color:var(--text2);font-size:13px;font-weight:500;border-radius:8px;cursor:pointer;font-family:inherit;transition:all .15s}
+.tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.4)}
+
+/* CHANGE ITEM */
+.change{padding:14px;border-bottom:1px solid var(--border)}
+.change:last-child{border:none}
+.change-title{font-size:14px;font-weight:500}
+.change-meta{font-size:11px;color:var(--text3);margin-top:4px}
+
+/* FAB */
+.fab{position:fixed;bottom:calc(var(--nav) + 16px);left:16px;width:50px;height:50px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px var(--accent-glow);z-index:50;display:none;transition:transform .15s}
+.fab:active{transform:scale(.93)}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;display:none;align-items:flex-end}
+.overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));width:100%;max-height:85dvh;overflow-y:auto}
+.modal h2{font-size:18px;font-weight:700;margin-bottom:20px}
+.fg{margin-bottom:14px}
+.fl{font-size:12px;color:var(--text2);margin-bottom:6px;display:block}
+.fi{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:11px 13px;color:var(--text);font-size:15px;font-family:inherit;direction:rtl;-webkit-appearance:none}
+.fi:focus{outline:none;border-color:var(--accent)}
+.fi-row{display:flex;gap:10px}
+.fi-row .fg{flex:1}
+.btn{display:block;width:100%;padding:14px;border-radius:10px;border:none;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:8px}
+.btn-p{background:var(--accent);color:#fff}
+.btn-s{background:var(--surface2);color:var(--text)}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px 20px;color:var(--text3)}
+.empty span{display:block;font-size:44px;margin-bottom:12px}
+
+/* SKELETON */
+.sk{background:linear-gradient(90deg,var(--surface) 25%,var(--surface2) 50%,var(--surface) 75%);background-size:200%;border-radius:6px;margin-bottom:10px;animation:sh 1.5s infinite}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* SETTINGS */
+.si{padding:14px 0;border-bottom:1px solid var(--border)}
+.si:last-child{border:none}
+.si-label{font-size:14px;font-weight:500}
+.si-desc{font-size:12px;color:var(--text2);margin-top:3px;line-height:1.5}
+
+/* SUMMARY SECTION */
+.sum-day{margin-bottom:16px}
+.sum-day-hd{font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+/* Change notification dot */
+.nav-dot{width:7px;height:7px;background:var(--red);border-radius:50%;position:absolute;top:8px;right:calc(50% - 14px)}
+
+/* Refresh btn */
+.refresh-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:18px;padding:4px;transition:color .15s}
+.refresh-btn:hover{color:var(--text2)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="pages">
+
+    <!-- ========== TODAY ========== -->
+    <div class="page active" id="pg-today">
+      <div class="ph">
+        <h1 id="greeting">שלום אייל 👋</h1>
+        <p id="today-date">טוען...</p>
+      </div>
+      <div id="today-alerts"></div>
+      <div class="card">
+        <div class="card-hd">
+          <span class="card-title">📅 לוז היום</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="badge badge-blue" id="ev-count">—</span>
+            <button class="refresh-btn" onclick="loadToday()">↻</button>
+          </div>
+        </div>
+        <div id="today-events"><div class="sk" style="height:14px;width:80%"></div><div class="sk" style="height:14px;width:65%"></div><div class="sk" style="height:14px;width:72%"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">🤖 קלוד — בעבודה</span></div>
+        <div id="today-claude"></div>
+      </div>
+    </div>
+
+    <!-- ========== CHANGES ========== -->
+    <div class="page" id="pg-changes">
+      <div class="ph" style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><h1>לוז מב״ס</h1><p>שינויים ועדכונים</p></div>
+        <button class="refresh-btn" style="font-size:22px;margin-top:14px" onclick="loadChanges()">↻</button>
+      </div>
+      <div id="changes-list"><div class="sk"></div><div class="sk" style="width:70%"></div></div>
+    </div>
+
+    <!-- ========== TASKS ========== -->
+    <div class="page" id="pg-tasks">
+      <div class="ph"><h1>משימות</h1></div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('personal')">אישי</button>
+        <button class="tab" onclick="switchTab('claude')">קלוד</button>
+      </div>
+      <div id="tab-personal"><div id="personal-list"></div></div>
+      <div id="tab-claude" style="display:none"><div id="claude-list"></div></div>
+    </div>
+
+    <!-- ========== SETTINGS ========== -->
+    <div class="page" id="pg-settings">
+      <div class="ph"><h1>הגדרות</h1></div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">🔌 חיבור API</span></div>
+        <div class="fg"><label class="fl">כתובת Google Apps Script</label><input class="fi" id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/..."></div>
+        <div class="fg"><label class="fl">מפתח סודי</label><input class="fi" id="cfg-key" type="password" placeholder="הזן מפתח"></div>
+        <button class="btn btn-p" onclick="saveSettings()">שמור</button>
+        <button class="btn btn-s" onclick="testConn()">בדוק חיבור</button>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">📲 התקנה על האייפון</span></div>
+        <p style="font-size:13px;color:var(--text2);line-height:1.7">
+          1. פתח את הדף ב-<strong style="color:var(--text)">Safari</strong><br>
+          2. לחץ על <strong style="color:var(--text)">□↑</strong> (שתף) בתחתית<br>
+          3. בחר <strong style="color:var(--text)">הוסף למסך הבית</strong><br>
+          4. לחץ <strong style="color:var(--text)">הוסף</strong> — האפליקציה מותקנת!
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">ℹ️ גרסה</span></div>
+        <p style="font-size:12px;color:var(--text3)">לוח בקרה v1.0 | נבנה על ידי קלוד</p>
+      </div>
+    </div>
+  </div>
+
+  <nav>
+    <button class="nb active" id="nb-today" onclick="nav('today')">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      בית
+    </button>
+    <button class="nb" id="nb-changes" onclick="nav('changes')" style="position:relative">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span id="change-dot" class="nav-dot" style="display:none"></span>
+      מב״ס
+    </button>
+    <button class="nb" id="nb-tasks" onclick="nav('tasks')">
+      <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      משימות
+    </button>
+    <button class="nb" id="nb-settings" onclick="nav('settings')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      הגדרות
+    </button>
+  </nav>
+</div>
+
+<button class="fab" id="fab" onclick="openAddTask()">+</button>
+
+<!-- ADD TASK MODAL -->
+<div class="overlay" id="modal-task">
+  <div class="modal">
+    <h2>➕ משימה חדשה</h2>
+    <div class="fg"><label class="fl">כותרת *</label><input class="fi" id="t-title" placeholder="מה צריך לעשות?"></div>
+    <div class="fg"><label class="fl">פירוט</label><textarea class="fi" id="t-desc" rows="2" placeholder="תיאור נוסף..."></textarea></div>
+    <div class="fi-row">
+      <div class="fg"><label class="fl">תאריך יעד</label><input class="fi" id="t-date" type="date"></div>
+      <div class="fg"><label class="fl">שעה</label><input class="fi" id="t-time" type="time"></div>
+    </div>
+    <button class="btn btn-p" onclick="addTask()">הוסף משימה</button>
+    <button class="btn btn-s" onclick="closeModal('modal-task')">ביטול</button>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──
+let CFG = { url: ls('api_url')||'', key: ls('api_key')||'' };
+let tasks = JSON.parse(ls('tasks')||'[]');
+let curTab = 'personal';
+let curPage = 'today';
+
+function ls(k,v){ if(v===undefined)return localStorage.getItem(k); localStorage.setItem(k,v); }
+
+// ── NAV ──
+function nav(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('pg-'+page).classList.add('active');
+  document.getElementById('nb-'+page).classList.add('active');
+  curPage = page;
+  document.getElementById('fab').style.display = page==='tasks' ? 'flex' : 'none';
+  if(page==='today') loadToday();
+  if(page==='changes') loadChanges();
+  if(page==='tasks') renderTasks();
+  if(page==='settings') loadSettings();
+}
+
+// ── API ──
+async function api(action){
+  if(!CFG.url||!CFG.key) return null;
+  try{ const r=await fetch(`${CFG.url}?action=${action}&key=${CFG.key}`); return await r.json(); }
+  catch(e){ return null; }
+}
+
+// ── TODAY ──
+const days=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const months=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+
+function greetingText(){
+  const h=new Date().getHours();
+  if(h<12) return 'בוקר טוב, אייל ☀️';
+  if(h<17) return 'צהריים טובים, אייל 🌤';
+  return 'ערב טוב, אייל 🌙';
+}
+
+async function loadToday(){
+  const now=new Date();
+  document.getElementById('greeting').textContent=greetingText();
+  document.getElementById('today-date').textContent=`${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+  const data=await api('today');
+  renderTodayEvents(data);
+  renderTodayClaude(data);
+}
+
+function renderTodayEvents(data){
+  const el=document.getElementById('today-events');
+  const cnt=document.getElementById('ev-count');
+  const al=document.getElementById('today-alerts');
+  al.innerHTML='';
+  if(!data){
+    el.innerHTML='<div class="empty"><span>⚙️</span>הגדר את ה-API בהגדרות</div>';
+    cnt.textContent='—'; return;
+  }
+  (data.alerts||[]).forEach(a=>{
+    al.innerHTML+=`<div class="alert alert-yellow">⚠️ <span>${a}</span></div>`;
+  });
+  const evs=data.events||[];
+  cnt.textContent=evs.length;
+  if(!evs.length){el.innerHTML='<div class="empty"><span>🎉</span>אין אירועים היום</div>';return;}
+  el.innerHTML=evs.map(e=>`
+    <div class="tl-item">
+      <div class="tl-dot" style="background:${e.color||'var(--accent)'}"></div>
+      <div class="tl-time">${e.start}</div>
+      <div class="tl-body">
+        <div class="tl-title ${e.lohamah?'tl-lohamah':''}">${e.title}</div>
+        <div class="tl-sub">${e.calendar}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderTodayClaude(data){
+  const el=document.getElementById('today-claude');
+  const active=(data?.claude_tasks||[]).filter(t=>t.status==='in_progress');
+  if(!active.length){el.innerHTML='<div style="font-size:13px;color:var(--text3)">אין משימות פעילות כרגע</div>';return;}
+  el.innerHTML=active.map(t=>`
+    <div class="ctask">
+      <div style="font-size:14px;font-weight:500">${t.title}</div>
+      <div class="ctask-bar"><div class="ctask-fill" style="width:${t.progress||0}%;background:var(--accent)"></div></div>
+      ${t.notes?`<div class="ctask-notes">${t.notes}</div>`:''}
+    </div>`).join('');
+}
+
+// ── CHANGES ──
+async function loadChanges(){
+  const el=document.getElementById('changes-list');
+  const data=await api('changes');
+  if(!data){el.innerHTML='<div class="empty"><span>⚙️</span>הגדר את ה-API בהגדרות</div>';return;}
+  const changes=data.changes||[];
+  document.getElementById('change-dot').style.display=changes.length?'block':'none';
+  if(!changes.length){
+    el.innerHTML='<div class="card" style="text-align:center;padding:24px;"><div style="font-size:32px;margin-bottom:8px">✅</div><div style="color:var(--green);font-weight:600">אין שינויים בלוז מב״ס</div></div>';
+    return;
+  }
+  const typeLabel={new:'חדש',updated:'עודכן',cancelled:'בוטל'};
+  const typeCls={new:'badge-green',updated:'badge-yellow',cancelled:'badge-red'};
+  el.innerHTML='<div class="card">'+changes.map(c=>`
+    <div class="change">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div class="change-title">${c.title}</div>
+        <span class="badge ${typeCls[c.type]||'badge-blue'}">${typeLabel[c.type]||c.type}</span>
+      </div>
+      <div class="change-meta">📅 ${c.date} &nbsp;🕐 ${c.time}</div>
+      ${c.note?`<div class="change-meta" style="margin-top:4px">${c.note}</div>`:''}
+    </div>`).join('')+'</div>';
+}
+
+// ── TASKS ──
+function switchTab(tab){
+  curTab=tab;
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',i===(tab==='personal'?0:1)));
+  document.getElementById('tab-personal').style.display=tab==='personal'?'block':'none';
+  document.getElementById('tab-claude').style.display=tab==='claude'?'block':'none';
+  renderTasks();
+}
+
+function renderTasks(){
+  if(curTab==='personal') renderPersonal();
+  else renderClaude();
+}
+
+function renderPersonal(){
+  const el=document.getElementById('personal-list');
+  if(!tasks.length){
+    el.innerHTML='<div class="empty"><span>📝</span>אין משימות עדיין<br><small>לחץ + כדי להוסיף</small></div>';
+    return;
+  }
+  const sorted=[...tasks].sort((a,b)=>{
+    if(a.done!==b.done) return a.done?1:-1;
+    if(a.due&&b.due) return a.due.localeCompare(b.due);
+    return 0;
+  });
+  el.innerHTML=sorted.map(t=>{
+    const isLate=t.due&&!t.done&&new Date(t.due)<new Date();
+    const dueStr=t.due?fmtDate(t.due)+(t.time?' '+t.time:''):'';
+    return `<div class="task">
+      <div class="task-cb ${t.done?'done':''}" onclick="toggleTask('${t.id}')"></div>
+      <div class="task-body">
+        <div class="task-title ${t.done?'done':''}">${t.title}</div>
+        ${t.desc?`<div class="task-meta">${t.desc}</div>`:''}
+        ${dueStr?`<div class="task-meta task-due ${isLate?'late':''}">🕐 ${dueStr}</div>`:''}
+      </div>
+      <button class="task-del" onclick="delTask('${t.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+async function renderClaude(){
+  const el=document.getElementById('claude-list');
+  el.innerHTML='<div class="sk"></div><div class="sk" style="width:70%"></div>';
+  const data=await api('claude_tasks');
+  if(!data){el.innerHTML='<div class="empty"><span>⚙️</span>הגדר את ה-API בהגדרות</div>';return;}
+  const ts=data.tasks||[];
+  if(!ts.length){el.innerHTML='<div class="empty"><span>🤖</span>אין משימות קלוד עדיין</div>';return;}
+  const sMap={pending:{cls:'badge-yellow',icon:'⏳',label:'ממתין'},in_progress:{cls:'badge-blue',icon:'⚡',label:'בעבודה'},completed:{cls:'badge-green',icon:'✅',label:'הושלם'}};
+  el.innerHTML=ts.map(t=>{
+    const s=sMap[t.status]||sMap.pending;
+    return `<div class="card ctask">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div style="font-size:14px;font-weight:600">${t.title}</div>
+        <span class="badge ${s.cls}">${s.icon} ${s.label}</span>
+      </div>
+      ${t.desc?`<div style="font-size:12px;color:var(--text2);margin-top:4px">${t.desc}</div>`:''}
+      ${t.status==='in_progress'?`<div class="ctask-bar"><div class="ctask-fill" style="width:${t.progress||0}%;background:var(--accent)"></div></div>`:''}
+      ${t.notes?`<div class="ctask-notes">${t.notes}</div>`:''}
+      <div style="font-size:10px;color:var(--text3);margin-top:8px">${t.created_at?fmtDate(t.created_at):''}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── ADD TASK ──
+function openAddTask(){ document.getElementById('modal-task').classList.add('open'); document.getElementById('t-title').focus(); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+function addTask(){
+  const title=document.getElementById('t-title').value.trim();
+  if(!title) return;
+  const task={
+    id:Date.now()+'',title,
+    desc:document.getElementById('t-desc').value.trim(),
+    due:document.getElementById('t-date').value,
+    time:document.getElementById('t-time').value,
+    done:false,created:new Date().toISOString()
+  };
+  tasks.push(task);
+  ls('tasks',JSON.stringify(tasks));
+  ['t-title','t-desc','t-date','t-time'].forEach(i=>document.getElementById(i).value='');
+  closeModal('modal-task');
+  renderPersonal();
+  if(task.due&&task.time) scheduleNotif(task);
+}
+
+function toggleTask(id){
+  const t=tasks.find(t=>t.id===id);
+  if(t){ t.done=!t.done; ls('tasks',JSON.stringify(tasks)); renderPersonal(); }
+}
+function delTask(id){
+  tasks=tasks.filter(t=>t.id!==id);
+  ls('tasks',JSON.stringify(tasks));
+  renderPersonal();
+}
+
+// ── NOTIFICATIONS ──
+async function requestNotif(){ if('Notification'in window&&Notification.permission==='default') await Notification.requestPermission(); }
+function scheduleNotif(task){
+  const due=new Date(`${task.due}T${task.time}`);
+  const delay=due-Date.now()-30*60*1000;
+  if(delay>0&&delay<7*24*3600*1000){
+    setTimeout(()=>{
+      if(Notification.permission==='granted')
+        new Notification('תזכורת: '+task.title,{body:`בעוד 30 דקות — ${task.time}`,icon:'icon-192.png'});
+    },delay);
+  }
+}
+
+// ── SETTINGS ──
+function loadSettings(){
+  document.getElementById('cfg-url').value=CFG.url;
+  document.getElementById('cfg-key').value=CFG.key;
+}
+function saveSettings(){
+  CFG.url=document.getElementById('cfg-url').value.trim();
+  CFG.key=document.getElementById('cfg-key').value.trim();
+  ls('api_url',CFG.url); ls('api_key',CFG.key);
+  alert('✅ נשמר!');
+}
+async function testConn(){
+  const d=await api('today');
+  alert(d?'✅ חיבור תקין!':'❌ שגיאה — בדוק כתובת ומפתח');
+}
+
+// ── UTILS ──
+function fmtDate(s){
+  const d=new Date(s);
+  if(isNaN(d)) return s;
+  return `${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(2)}`;
+}
+
+// ── SW ──
+if('serviceWorker'in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// ── INIT ──
+window.addEventListener('DOMContentLoaded',()=>{
+  requestNotif();
+  loadToday();
+});
+</script>
+</body>
+</html>
